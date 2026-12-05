@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
@@ -5,21 +6,32 @@ export default function App() {
   const [sessao, setSessao] = useState(null)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [novaSenha, setNovaSenha] = useState('')
+  const [confirmarSenha, setConfirmarSenha] = useState('')
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
   const [arbitros, setArbitros] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [mensagem, setMensagem] = useState('')
+  const [modo, setModo] = useState('login')
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (evento, session) => {
+        setSessao(session)
+
+        if (evento === 'PASSWORD_RECOVERY') {
+          setModo('novaSenha')
+          setMensagem('Cadastre sua nova senha.')
+        }
+      }
+    )
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setMensagem(error.message)
       setSessao(data.session)
       setCarregando(false)
     })
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_evento, session) => setSessao(session)
-    )
 
     return () => listener.subscription.unsubscribe()
   }, [])
@@ -33,11 +45,60 @@ export default function App() {
     setMensagem('')
 
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password: senha
     })
 
-    if (error) setMensagem(error.message)
+    if (error) setMensagem('Erro no login: ' + error.message)
+  }
+
+  async function recuperarSenha(e) {
+    e.preventDefault()
+    setMensagem('')
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim(),
+      { redirectTo: window.location.origin }
+    )
+
+    if (error) {
+      setMensagem(error.message)
+    } else {
+      setMensagem('E-mail de recuperação enviado. Verifique sua caixa de entrada.')
+    }
+  }
+
+  async function salvarNovaSenha(e) {
+    e.preventDefault()
+    setMensagem('')
+
+    if (novaSenha.length < 6) {
+      setMensagem('A senha precisa ter pelo menos 6 caracteres.')
+      return
+    }
+
+    if (novaSenha !== confirmarSenha) {
+      setMensagem('As senhas não são iguais.')
+      return
+    }
+
+    const { error } = await supabase.auth.updateUser({
+      password: novaSenha
+    })
+
+    if (error) {
+      setMensagem('Não foi possível alterar a senha: ' + error.message)
+      return
+    }
+
+    await supabase.auth.signOut()
+
+    setSessao(null)
+    setSenha('')
+    setNovaSenha('')
+    setConfirmarSenha('')
+    setModo('login')
+    setMensagem('Senha alterada com sucesso! Entre com sua nova senha.')
   }
 
   async function carregarArbitros() {
@@ -77,33 +138,112 @@ export default function App() {
 
   if (carregando) return <main>Carregando...</main>
 
+  if (modo === 'novaSenha') {
+    return (
+      <main className="login">
+        <section className="painel">
+          <h1>FEF7AL</h1>
+          <h2>Redefinir senha</h2>
+          <p>Digite e confirme sua nova senha.</p>
+
+          <form onSubmit={salvarNovaSenha}>
+            <label>Nova senha</label>
+            <input
+              type="password"
+              value={novaSenha}
+              onChange={e => setNovaSenha(e.target.value)}
+              minLength={6}
+              required
+            />
+
+            <label>Confirmar nova senha</label>
+            <input
+              type="password"
+              value={confirmarSenha}
+              onChange={e => setConfirmarSenha(e.target.value)}
+              minLength={6}
+              required
+            />
+
+            <button type="submit">Salvar nova senha</button>
+          </form>
+
+          {mensagem && <p className="mensagem">{mensagem}</p>}
+        </section>
+      </main>
+    )
+  }
+
   if (!sessao) {
     return (
       <main className="login">
         <section className="painel">
           <h1>FEF7AL</h1>
           <h2>Gestão de Arbitragem</h2>
-          <p>Acesse com seu e-mail e senha.</p>
 
-          <form onSubmit={entrar}>
-            <label>E-mail</label>
-            <input
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              required
-            />
+          {modo === 'recuperar' ? (
+            <>
+              <p>Informe seu e-mail para receber o link de recuperação.</p>
 
-            <label>Senha</label>
-            <input
-              type="password"
-              value={senha}
-              onChange={e => setSenha(e.target.value)}
-              required
-            />
+              <form onSubmit={recuperarSenha}>
+                <label>E-mail cadastrado</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
 
-            <button type="submit">Entrar</button>
-          </form>
+                <button type="submit">Enviar recuperação</button>
+              </form>
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={() => {
+                  setModo('login')
+                  setMensagem('')
+                }}
+              >
+                Voltar ao login
+              </button>
+            </>
+          ) : (
+            <>
+              <p>Acesse com seu e-mail e senha.</p>
+
+              <form onSubmit={entrar}>
+                <label>E-mail</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
+
+                <label>Senha</label>
+                <input
+                  type="password"
+                  value={senha}
+                  onChange={e => setSenha(e.target.value)}
+                  required
+                />
+
+                <button type="submit">Entrar</button>
+              </form>
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={() => {
+                  setModo('recuperar')
+                  setMensagem('')
+                }}
+              >
+                Esqueci minha senha
+              </button>
+            </>
+          )}
 
           {mensagem && <p className="mensagem">{mensagem}</p>}
         </section>
