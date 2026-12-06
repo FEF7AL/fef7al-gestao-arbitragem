@@ -11,9 +11,20 @@ export default function App() {
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
   const [arbitros, setArbitros] = useState([])
+  const [jogos, setJogos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [mensagem, setMensagem] = useState('')
   const [modo, setModo] = useState('login')
+
+  const [dataJogo, setDataJogo] = useState('')
+  const [horario, setHorario] = useState('')
+  const [competicao, setCompeticao] = useState('')
+  const [equipeA, setEquipeA] = useState('')
+  const [equipeB, setEquipeB] = useState('')
+  const [localJogo, setLocalJogo] = useState('')
+  const [observacoesJogo, setObservacoesJogo] = useState('')
+  const [jogoEditando, setJogoEditando] = useState(null)
+  const [salvandoJogo, setSalvandoJogo] = useState(false)
 
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(
@@ -37,7 +48,10 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (sessao) carregarArbitros()
+    if (sessao) {
+      carregarArbitros()
+      carregarJogos()
+    }
   }, [sessao])
 
   async function entrar(e) {
@@ -92,7 +106,6 @@ export default function App() {
     }
 
     await supabase.auth.signOut()
-
     setSessao(null)
     setSenha('')
     setNovaSenha('')
@@ -109,6 +122,20 @@ export default function App() {
 
     if (error) setMensagem(error.message)
     else setArbitros(data || [])
+  }
+
+  async function carregarJogos() {
+    const { data, error } = await supabase
+      .from('jogos')
+      .select('*')
+      .order('data_jogo', { ascending: false })
+      .order('horario', { ascending: false })
+
+    if (error) {
+      setMensagem('Erro ao carregar jogos: ' + error.message)
+    } else {
+      setJogos(data || [])
+    }
   }
 
   async function cadastrarArbitro(e) {
@@ -131,9 +158,99 @@ export default function App() {
     }
   }
 
+  function limparFormularioJogo() {
+    setDataJogo('')
+    setHorario('')
+    setCompeticao('')
+    setEquipeA('')
+    setEquipeB('')
+    setLocalJogo('')
+    setObservacoesJogo('')
+    setJogoEditando(null)
+  }
+
+  function prepararEdicaoJogo(jogo) {
+    setJogoEditando(jogo)
+    setDataJogo(jogo.data_jogo || '')
+    setHorario(jogo.horario || '')
+    setCompeticao(jogo['competição'] || '')
+    setEquipeA(jogo.equipe_a || '')
+    setEquipeB(jogo.equipe_b || '')
+    setLocalJogo(jogo.local_do_jogo || '')
+    setObservacoesJogo(jogo['observações'] || '')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function salvarJogo(e) {
+    e.preventDefault()
+    setMensagem('')
+    setSalvandoJogo(true)
+
+    const dadosJogo = {
+      data_jogo: dataJogo,
+      horario,
+      'competição': competicao,
+      equipe_a: equipeA.trim(),
+      equipe_b: equipeB.trim(),
+      local_do_jogo: localJogo.trim(),
+      'observações': observacoesJogo.trim()
+    }
+
+    const resultado = jogoEditando
+      ? await supabase
+          .from('jogos')
+          .update(dadosJogo)
+          .eq('id', jogoEditando.id)
+      : await supabase
+          .from('jogos')
+          .insert([dadosJogo])
+
+    setSalvandoJogo(false)
+
+    if (resultado.error) {
+      setMensagem('Erro ao salvar jogo: ' + resultado.error.message)
+      return
+    }
+
+    setMensagem(
+      jogoEditando
+        ? 'Jogo atualizado com sucesso!'
+        : 'Jogo cadastrado com sucesso!'
+    )
+
+    limparFormularioJogo()
+    carregarJogos()
+  }
+
+  async function excluirJogo(jogo) {
+    const confirmado = window.confirm(
+      `Tem certeza que deseja excluir o jogo ${jogo.equipe_a} x ${jogo.equipe_b}?`
+    )
+
+    if (!confirmado) return
+
+    const { error } = await supabase
+      .from('jogos')
+      .delete()
+      .eq('id', jogo.id)
+
+    if (error) {
+      setMensagem('Erro ao excluir jogo: ' + error.message)
+    } else {
+      setMensagem('Jogo excluído com sucesso.')
+
+      if (jogoEditando?.id === jogo.id) {
+        limparFormularioJogo()
+      }
+
+      carregarJogos()
+    }
+  }
+
   async function sair() {
     await supabase.auth.signOut()
     setArbitros([])
+    setJogos([])
   }
 
   if (carregando) return <main>Carregando...</main>
@@ -261,6 +378,8 @@ export default function App() {
         <button className="sair" onClick={sair}>Sair</button>
       </header>
 
+      {mensagem && <section className="painel"><p className="mensagem">{mensagem}</p></section>}
+
       <section className="painel">
         <h2>Cadastro de árbitros</h2>
 
@@ -282,8 +401,6 @@ export default function App() {
 
           <button type="submit">Cadastrar árbitro</button>
         </form>
-
-        {mensagem && <p className="mensagem">{mensagem}</p>}
       </section>
 
       <section className="painel">
@@ -303,6 +420,134 @@ export default function App() {
 
         <button className="atualizar" onClick={carregarArbitros}>
           Atualizar lista
+        </button>
+      </section>
+
+      <section className="painel">
+        <h2>{jogoEditando ? 'Editar jogo' : 'Cadastro de jogos'}</h2>
+
+        <form onSubmit={salvarJogo}>
+          <label>Data do jogo</label>
+          <input
+            type="date"
+            value={dataJogo}
+            onChange={e => setDataJogo(e.target.value)}
+            required
+          />
+
+          <label>Horário</label>
+          <input
+            type="time"
+            value={horario}
+            onChange={e => setHorario(e.target.value)}
+            required
+          />
+
+          <label>Competição</label>
+          <input
+            value={competicao}
+            onChange={e => setCompeticao(e.target.value)}
+            placeholder="Nome da competição"
+            required
+          />
+
+          <label>Equipe A</label>
+          <input
+            value={equipeA}
+            onChange={e => setEquipeA(e.target.value)}
+            placeholder="Nome da primeira equipe"
+            required
+          />
+
+          <label>Equipe B</label>
+          <input
+            value={equipeB}
+            onChange={e => setEquipeB(e.target.value)}
+            placeholder="Nome da segunda equipe"
+            required
+          />
+
+          <label>Local do jogo</label>
+          <input
+            value={localJogo}
+            onChange={e => setLocalJogo(e.target.value)}
+            placeholder="Arena / campo"
+          />
+
+          <label>Observações</label>
+          <input
+            value={observacoesJogo}
+            onChange={e => setObservacoesJogo(e.target.value)}
+            placeholder="Observações (opcional)"
+          />
+
+          <button type="submit" disabled={salvandoJogo}>
+            {salvandoJogo
+              ? 'Salvando...'
+              : jogoEditando
+                ? 'Salvar alterações'
+                : 'Cadastrar jogo'}
+          </button>
+
+          {jogoEditando && (
+            <button
+              type="button"
+              className="atualizar"
+              onClick={limparFormularioJogo}
+            >
+              Cancelar edição
+            </button>
+          )}
+        </form>
+      </section>
+
+      <section className="painel">
+        <h2>Jogos cadastrados ({jogos.length})</h2>
+
+        {jogos.length === 0 ? (
+          <p>Nenhum jogo cadastrado.</p>
+        ) : (
+          jogos.map(jogo => (
+            <article className="arbitro" key={jogo.id}>
+              <strong>{jogo.equipe_a} x {jogo.equipe_b}</strong>
+              <span>
+                {jogo.data_jogo
+                  ? new Date(`${jogo.data_jogo}T00:00:00`).toLocaleDateString('pt-BR')
+                  : ''}
+                {' • '}
+                {jogo.horario || ''}
+              </span>
+              <span>{jogo['competição'] || ''}</span>
+              <span>{jogo.local_do_jogo || 'Local não informado'}</span>
+
+              {jogo['observações'] && (
+                <small>{jogo['observações']}</small>
+              )}
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={() => prepararEdicaoJogo(jogo)}
+              >
+                Editar
+              </button>
+
+              <button
+                type="button"
+                onClick={() => excluirJogo(jogo)}
+              >
+                Excluir
+              </button>
+            </article>
+          ))
+        )}
+
+        <button
+          type="button"
+          className="atualizar"
+          onClick={carregarJogos}
+        >
+          Atualizar jogos
         </button>
       </section>
 
