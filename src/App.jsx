@@ -2,6 +2,28 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
+function obterPeriodo(mes, quinzena) {
+  const [ano, numeroMes] = mes.split('-').map(Number)
+  const ultimoDia = new Date(ano, numeroMes, 0).getDate()
+
+  if (quinzena === '1') {
+    return {
+      inicio: `${mes}-01`,
+      fim: `${mes}-15`
+    }
+  }
+
+  return {
+    inicio: `${mes}-16`,
+    fim: `${mes}-${String(ultimoDia).padStart(2, '0')}`
+  }
+}
+
+function obterMesAtual() {
+  const agora = new Date()
+  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`
+}
+
 export default function App() {
   const [sessao, setSessao] = useState(null)
   const [email, setEmail] = useState('')
@@ -38,6 +60,15 @@ export default function App() {
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
 
+  // Financeiro
+  const [mesFinanceiro, setMesFinanceiro] = useState(obterMesAtual())
+  const [quinzenaFinanceira, setQuinzenaFinanceira] = useState('1')
+  const [fechamentos, setFechamentos] = useState([])
+  const [carregandoFechamentos, setCarregandoFechamentos] = useState(false)
+  const [salvandoFechamento, setSalvandoFechamento] = useState(false)
+
+  const periodoFinanceiro = obterPeriodo(mesFinanceiro, quinzenaFinanceira)
+
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(
       (evento, session) => {
@@ -65,6 +96,12 @@ export default function App() {
       carregarArbitragem()
     }
   }, [sessao])
+
+  useEffect(() => {
+    if (sessao && abaAtiva === 'financeiro') {
+      carregarFechamentos()
+    }
+  }, [sessao, abaAtiva, periodoFinanceiro.inicio, periodoFinanceiro.fim])
 
   async function entrar(e) {
     e.preventDefault()
@@ -144,6 +181,126 @@ export default function App() {
 
     if (error) setMensagem('Erro ao carregar escalas: ' + error.message)
     else setArbitragem(data || [])
+  }
+
+  async function carregarFechamentos() {
+    setCarregandoFechamentos(true)
+
+    const { data, error } = await supabase
+      .from('fechamentos')
+      .select('*')
+      .eq('inicio_periodo', periodoFinanceiro.inicio)
+      .eq('fim_periodo', periodoFinanceiro.fim)
+
+    setCarregandoFechamentos(false)
+
+    if (error) {
+      setMensagem('Erro ao carregar fechamentos: ' + error.message)
+      return
+    }
+
+    setFechamentos(data || [])
+  }
+
+  function calcularFinanceiro(arbitro) {
+    const escalasDoPeriodo = arbitragem.filter(item => {
+      if (String(item.arbitro_id) !== String(arbitro.id)) return false
+
+      const jogo = jogos.find(j => String(j.id) === String(item.jogo_id))
+      if (!jogo || !jogo.data_jogo) return false
+
+      return jogo.data_jogo >= periodoFinanceiro.inicio &&
+        jogo.data_jogo <= periodoFinanceiro.fim
+    })
+
+    const totalRecebido = escalasDoPeriodo.reduce(
+      (total, item) => total + Number(item.valor_recebido || 0), 0
+    )
+
+    const totalJogos = escalasDoPeriodo.length
+    const percentual = totalRecebido * 0.10
+    const mensalidade = totalRecebido > 0 ? 5 : 0
+
+    const totalDevido = totalRecebido > 0
+      ? Math.min(75, Math.max(30, percentual + mensalidade))
+      : 30
+
+    const fechamentoSalvo = fechamentos.find(
+      item => String(item.arbitro_id) === String(arbitro.id)
+    )
+
+    return {
+      arbitro,
+      totalJogos,
+      totalRecebido,
+      percentual,
+      mensalidade,
+      totalDevido,
+      fechamentoSalvo
+    }
+  }
+
+  async function salvarFechamento() {
+    setSalvandoFechamento(true)
+    setMensagem('')
+
+    for (const arbitro of arbitros) {
+      const calculo = calcularFinanceiro(arbitro)
+
+      const dados = {
+        arbitro_id: arbitro.id,
+        inicio_periodo: periodoFinanceiro.inicio,
+        fim_periodo: periodoFinanceiro.fim,
+        total_de_jogos: calculo.totalJogos,
+        total_recebido: calculo.totalRecebido,
+        percentual: calculo.percentual,
+        taxa: calculo.totalDevido,
+        mensalidade: calculo.mensalidade,
+        total_devido: calculo.totalDevido,
+        pago: calculo.fechamentoSalvo?.pago || false,
+        observacoes: calculo.fechamentoSalvo?.observacoes || ''
+      }
+
+      let resultado
+
+      if (calculo.fechamentoSalvo) {
+        resultado = await supabase
+          .from('fechamentos')
+          .update(dados)
+          .eq('id', calculo.fechamentoSalvo.id)
+      } else {
+        resultado = await supabase
+          .from('fechamentos')
+          .insert([dados])
+      }
+
+      if (resultado.error) {
+        setSalvandoFechamento(false)
+        setMensagem('Erro ao salvar fechamento: ' + resultado.error.message)
+        return
+      }
+    }
+
+    setSalvandoFechamento(false)
+    setMensagem('Fechamento quinzenal salvo com sucesso!')
+    await carregarFechamentos()
+  }
+
+  async function alterarPagamento(fechamento) {
+    const novoStatus = !fechamento.pago
+
+    const { error } = await supabase
+      .from('fechamentos')
+      .update({ pago: novoStatus })
+      .eq('id', fechamento.id)
+
+    if (error) {
+      setMensagem('Erro ao atualizar pagamento: ' + error.message)
+      return
+    }
+
+    setMensagem(novoStatus ? 'Pagamento marcado como realizado.' : 'Pagamento marcado como pendente.')
+    await carregarFechamentos()
   }
 
   async function cadastrarArbitro(e) {
@@ -372,6 +529,7 @@ export default function App() {
     setArbitros([])
     setJogos([])
     setArbitragem([])
+    setFechamentos([])
   }
 
   if (carregando) return <main>Carregando...</main>
@@ -443,6 +601,14 @@ export default function App() {
     { id: 'historico', nome: 'Histórico individual', icone: '◷' },
     { id: 'financeiro', nome: 'Financeiro', icone: 'R$' }
   ]
+
+  const resumoFinanceiro = arbitros.map(calcularFinanceiro)
+  const totalGeralFinanceiro = resumoFinanceiro.reduce(
+    (total, item) => total + item.totalDevido, 0
+  )
+  const totalPagoFinanceiro = resumoFinanceiro.reduce(
+    (total, item) => total + (item.fechamentoSalvo?.pago ? item.totalDevido : 0), 0
+  )
 
   return (
     <main className="app">
@@ -703,12 +869,96 @@ export default function App() {
         )}
 
         {abaAtiva === 'financeiro' && (
-          <section className="painel">
-            <h2>Financeiro</h2>
-            <p>Esta seção será usada para os fechamentos quinzenais dos árbitros.</p>
-            <p>O cálculo seguirá as regras definidas: percentual de 10%, mensalidade de R$ 5 quando houver trabalho, mínimo de R$ 30 e máximo de R$ 75 por quinzena.</p>
-            <p>O módulo financeiro será desenvolvido na próxima etapa.</p>
-          </section>
+          <>
+            <section className="painel">
+              <h2>Fechamento financeiro quinzenal</h2>
+              <p>Selecione o mês e a quinzena para calcular os valores de cada árbitro.</p>
+
+              <label>Mês do fechamento</label>
+              <input
+                type="month"
+                value={mesFinanceiro}
+                onChange={e => setMesFinanceiro(e.target.value)}
+              />
+
+              <label>Quinzena</label>
+              <select
+                value={quinzenaFinanceira}
+                onChange={e => setQuinzenaFinanceira(e.target.value)}
+              >
+                <option value="1">1ª quinzena — dia 1 ao dia 15</option>
+                <option value="2">2ª quinzena — dia 16 até o fim do mês</option>
+              </select>
+
+              <p>
+                <strong>Período:</strong> {formatarData(periodoFinanceiro.inicio)} até {formatarData(periodoFinanceiro.fim)}
+              </p>
+
+              <p><strong>Regra:</strong> 10% do recebido + R$ 5 de mensalidade quando houver trabalho, com mínimo de R$ 30 e máximo de R$ 75. Sem trabalho, o valor é R$ 30.</p>
+
+              <button
+                type="button"
+                onClick={salvarFechamento}
+                disabled={salvandoFechamento || carregandoFechamentos || arbitros.length === 0}
+              >
+                {salvandoFechamento ? 'Salvando fechamentos...' : 'Salvar fechamento da quinzena'}
+              </button>
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={carregarFechamentos}
+                disabled={carregandoFechamentos}
+              >
+                {carregandoFechamentos ? 'Atualizando...' : 'Atualizar fechamentos'}
+              </button>
+            </section>
+
+            <section className="painel">
+              <h2>Resumo financeiro</h2>
+              <p><strong>Total devido:</strong> {formatarDinheiro(totalGeralFinanceiro)}</p>
+              <p><strong>Total já pago:</strong> {formatarDinheiro(totalPagoFinanceiro)}</p>
+              <p><strong>Total pendente:</strong> {formatarDinheiro(totalGeralFinanceiro - totalPagoFinanceiro)}</p>
+            </section>
+
+            <section className="painel">
+              <h2>Valores por árbitro</h2>
+
+              {carregandoFechamentos ? (
+                <p>Carregando fechamentos...</p>
+              ) : arbitros.length === 0 ? (
+                <p>Nenhum árbitro cadastrado.</p>
+              ) : (
+                resumoFinanceiro.map(item => (
+                  <article className="arbitro" key={item.arbitro.id}>
+                    <strong>{item.arbitro.nome}</strong>
+                    <span>Quantidade de jogos: {item.totalJogos}</span>
+                    <span>Total recebido: {formatarDinheiro(item.totalRecebido)}</span>
+                    <span>10%: {formatarDinheiro(item.percentual)}</span>
+                    <span>Mensalidade: {formatarDinheiro(item.mensalidade)}</span>
+                    <strong>Total devido: {formatarDinheiro(item.totalDevido)}</strong>
+
+                    {item.fechamentoSalvo ? (
+                      <>
+                        <span>
+                          Situação: {item.fechamentoSalvo.pago ? 'PAGO' : 'PENDENTE'}
+                        </span>
+                        <button
+                          type="button"
+                          className="atualizar"
+                          onClick={() => alterarPagamento(item.fechamentoSalvo)}
+                        >
+                          {item.fechamentoSalvo.pago ? 'Desmarcar pagamento' : 'Marcar como pago'}
+                        </button>
+                      </>
+                    ) : (
+                      <small>Fechamento ainda não salvo.</small>
+                    )}
+                  </article>
+                ))
+              )}
+            </section>
+          </>
         )}
 
         <footer>FEF7AL • Sistema de Gestão de Arbitragem</footer>
