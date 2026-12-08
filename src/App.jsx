@@ -7,10 +7,7 @@ function obterPeriodo(mes, quinzena) {
   const ultimoDia = new Date(ano, numeroMes, 0).getDate()
 
   if (quinzena === '1') {
-    return {
-      inicio: `${mes}-01`,
-      fim: `${mes}-15`
-    }
+    return { inicio: `${mes}-01`, fim: `${mes}-15` }
   }
 
   return {
@@ -60,7 +57,6 @@ export default function App() {
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
 
-  // Financeiro
   const [mesFinanceiro, setMesFinanceiro] = useState(obterMesAtual())
   const [quinzenaFinanceira, setQuinzenaFinanceira] = useState('1')
   const [fechamentos, setFechamentos] = useState([])
@@ -940,8 +936,18 @@ export default function App() {
 
                     {item.fechamentoSalvo ? (
                       <>
-                        <span>
-                          Situação: {item.fechamentoSalvo.pago ? 'PAGO' : 'PENDENTE'}
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            width: 'fit-content',
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            fontWeight: 'bold',
+                            color: item.fechamentoSalvo.pago ? '#166534' : '#991b1b',
+                            backgroundColor: item.fechamentoSalvo.pago ? '#dcfce7' : '#fee2e2'
+                          }}
+                        >
+                          {item.fechamentoSalvo.pago ? 'PAGO' : 'PENDENTE'}
                         </span>
                         <button
                           type="button"
