@@ -16,6 +16,7 @@ export default function App() {
   const [carregando, setCarregando] = useState(true)
   const [mensagem, setMensagem] = useState('')
   const [modo, setModo] = useState('login')
+  const [abaAtiva, setAbaAtiva] = useState('inicio')
 
   const [dataJogo, setDataJogo] = useState('')
   const [horario, setHorario] = useState('')
@@ -141,11 +142,8 @@ export default function App() {
       .select('*')
       .order('created_at', { ascending: false })
 
-    if (error) {
-      setMensagem('Erro ao carregar escalas: ' + error.message)
-    } else {
-      setArbitragem(data || [])
-    }
+    if (error) setMensagem('Erro ao carregar escalas: ' + error.message)
+    else setArbitragem(data || [])
   }
 
   async function cadastrarArbitro(e) {
@@ -188,6 +186,7 @@ export default function App() {
     setEquipeB(jogo.equipe_b || '')
     setLocalJogo(jogo.local_jogo || '')
     setObservacoesJogo(jogo.observacoes || '')
+    setAbaAtiva('jogos')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -436,202 +435,284 @@ export default function App() {
     )
   }
 
+  const menu = [
+    { id: 'inicio', nome: 'Início', icone: '⌂' },
+    { id: 'arbitros', nome: 'Árbitros', icone: '♟' },
+    { id: 'jogos', nome: 'Jogos', icone: '⚽' },
+    { id: 'escalas', nome: 'Escalas', icone: '☷' },
+    { id: 'historico', nome: 'Histórico individual', icone: '◷' },
+    { id: 'financeiro', nome: 'Financeiro', icone: 'R$' }
+  ]
+
   return (
     <main className="app">
-      <header>
-        <div>
+      <aside className="menu-lateral">
+        <div className="marca">
           <h1>FEF7AL</h1>
           <p>Gestão de Arbitragem</p>
         </div>
-        <button className="sair" onClick={sair}>Sair</button>
-      </header>
 
-      {mensagem && <section className="painel"><p className="mensagem">{mensagem}</p></section>}
+        <nav>
+          {menu.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              className={`item-menu ${abaAtiva === item.id ? 'ativo' : ''}`}
+              onClick={() => setAbaAtiva(item.id)}
+            >
+              <span>{item.icone}</span>
+              {item.nome}
+            </button>
+          ))}
+        </nav>
 
-      <section className="painel">
-        <h2>Cadastro de árbitros</h2>
-        <form onSubmit={cadastrarArbitro}>
-          <label>Nome do árbitro</label>
-          <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Digite o nome" required />
-          <label>Telefone</label>
-          <input value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="Digite o telefone" />
-          <button type="submit">Cadastrar árbitro</button>
-        </form>
-      </section>
+        <button className="sair menu-sair" onClick={sair}>Sair do sistema</button>
+      </aside>
 
-      <section className="painel">
-        <h2>Árbitros cadastrados ({arbitros.length})</h2>
-        {arbitros.length === 0 ? <p>Nenhum árbitro cadastrado.</p> : arbitros.map(arbitro => (
-          <article className="arbitro" key={arbitro.id}>
-            <strong>{arbitro.nome}</strong>
-            <span>{arbitro.telefone || 'Sem telefone'}</span>
-            <small>{arbitro.ativo ? 'Ativo' : 'Inativo'}</small>
-          </article>
-        ))}
-        <button className="atualizar" onClick={carregarArbitros}>Atualizar lista</button>
-      </section>
+      <div className="conteudo-app">
+        <header className="topo-app">
+          <div>
+            <h2>{menu.find(item => item.id === abaAtiva)?.nome || 'FEF7AL'}</h2>
+            <p>Sistema de Gestão de Arbitragem</p>
+          </div>
+        </header>
 
-      <section className="painel">
-        <h2>Escala de arbitragem</h2>
-        <form onSubmit={salvarEscala}>
-          <label>Selecione o jogo</label>
-          <select value={jogoEscala} onChange={e => selecionarJogoParaEscala(e.target.value)} required>
-            <option value="">Escolha um jogo</option>
-            {jogos.map(jogo => (
-              <option key={jogo.id} value={jogo.id}>
-                {formatarData(jogo.data_jogo)} - {jogo.horario} - {jogo.equipe_a} x {jogo.equipe_b}
-              </option>
-            ))}
-          </select>
+        {mensagem && (
+          <section className="painel">
+            <p className="mensagem">{mensagem}</p>
+          </section>
+        )}
 
-          <label>Selecione os árbitros e informe o valor de cada um</label>
-          {arbitros.filter(a => a.ativo).map(arbitro => {
-            const id = String(arbitro.id)
-            return (
-              <article className="arbitro" key={id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={arbitrosSelecionados.includes(id)}
-                    onChange={() => alternarArbitro(id)}
-                    style={{ width: 'auto', marginRight: 8 }}
-                  />
-                  {arbitro.nome}
-                </label>
-                {arbitrosSelecionados.includes(id) && (
-                  <>
-                    <label>Valor recebido (R$)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={valoresEscala[id] ?? ''}
-                      onChange={e => setValoresEscala(atual => ({ ...atual, [id]: e.target.value }))}
-                      placeholder="Ex.: 70,00"
-                      required
-                    />
-                  </>
-                )}
-              </article>
-            )
-          })}
-
-          <label>Observações da escala</label>
-          <input
-            value={observacoesEscala}
-            onChange={e => setObservacoesEscala(e.target.value)}
-            placeholder="Observações (opcional)"
-          />
-
-          <button type="submit" disabled={salvandoEscala || !jogoEscala}>
-            {salvandoEscala ? 'Salvando escala...' : 'Salvar escala'}
-          </button>
-        </form>
-
-        {jogoEscala && (
+        {abaAtiva === 'inicio' && (
           <>
-            <h3>Árbitros já escalados neste jogo</h3>
-            {arbitragem.filter(item => String(item.jogo_id) === String(jogoEscala)).length === 0 ? (
-              <p>Nenhum árbitro escalado ainda.</p>
-            ) : arbitragem.filter(item => String(item.jogo_id) === String(jogoEscala)).map(item => {
-              const arbitro = arbitros.find(a => String(a.id) === String(item.arbitro_id))
-              return (
-                <article className="arbitro" key={item.id}>
-                  <strong>{arbitro?.nome || 'Árbitro não encontrado'}</strong>
-                  <span>Recebido: {formatarDinheiro(item.valor_recebido)}</span>
-                  <button type="button" className="atualizar" onClick={() => excluirEscala(item)}>
-                    Retirar da escala
-                  </button>
-                </article>
-              )
-            })}
+            <section className="painel">
+              <h2>Bem-vindo à FEF7AL</h2>
+              <p>Escolha uma seção no menu para acessar as funções do sistema.</p>
+            </section>
+
+            <div className="resumo-inicio">
+              <article className="cartao-resumo">
+                <span>Árbitros cadastrados</span>
+                <strong>{arbitros.length}</strong>
+              </article>
+              <article className="cartao-resumo">
+                <span>Jogos cadastrados</span>
+                <strong>{jogos.length}</strong>
+              </article>
+              <article className="cartao-resumo">
+                <span>Escalas registradas</span>
+                <strong>{arbitragem.length}</strong>
+              </article>
+            </div>
           </>
         )}
-      </section>
 
-      <section className="painel">
-        <h2>Histórico individual de árbitros</h2>
-        <label>Selecione o árbitro</label>
-        <select value={arbitroHistorico} onChange={e => setArbitroHistorico(e.target.value)}>
-          <option value="">Todos os árbitros</option>
-          {arbitros.map(arbitro => (
-            <option key={arbitro.id} value={arbitro.id}>{arbitro.nome}</option>
-          ))}
-        </select>
+        {abaAtiva === 'arbitros' && (
+          <>
+            <section className="painel">
+              <h2>Cadastro de árbitros</h2>
+              <form onSubmit={cadastrarArbitro}>
+                <label>Nome do árbitro</label>
+                <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Digite o nome" required />
+                <label>Telefone</label>
+                <input value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="Digite o telefone" />
+                <button type="submit">Cadastrar árbitro</button>
+              </form>
+            </section>
 
-        <label>Data inicial</label>
-        <input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} />
+            <section className="painel">
+              <h2>Árbitros cadastrados ({arbitros.length})</h2>
+              {arbitros.length === 0 ? <p>Nenhum árbitro cadastrado.</p> : arbitros.map(arbitro => (
+                <article className="arbitro" key={arbitro.id}>
+                  <strong>{arbitro.nome}</strong>
+                  <span>{arbitro.telefone || 'Sem telefone'}</span>
+                  <small>{arbitro.ativo ? 'Ativo' : 'Inativo'}</small>
+                </article>
+              ))}
+              <button className="atualizar" onClick={carregarArbitros}>Atualizar lista</button>
+            </section>
+          </>
+        )}
 
-        <label>Data final</label>
-        <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} />
+        {abaAtiva === 'escalas' && (
+          <section className="painel">
+            <h2>Escala de arbitragem</h2>
+            <form onSubmit={salvarEscala}>
+              <label>Selecione o jogo</label>
+              <select value={jogoEscala} onChange={e => selecionarJogoParaEscala(e.target.value)} required>
+                <option value="">Escolha um jogo</option>
+                {jogos.map(jogo => (
+                  <option key={jogo.id} value={jogo.id}>
+                    {formatarData(jogo.data_jogo)} - {jogo.horario} - {jogo.equipe_a} x {jogo.equipe_b}
+                  </option>
+                ))}
+              </select>
 
-        <h3>Quantidade de jogos: {escalasDoHistorico.length}</h3>
-        <h3>Total recebido: {formatarDinheiro(totalHistorico)}</h3>
+              <label>Selecione os árbitros e informe o valor de cada um</label>
+              {arbitros.filter(a => a.ativo).map(arbitro => {
+                const id = String(arbitro.id)
+                return (
+                  <article className="arbitro" key={id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={arbitrosSelecionados.includes(id)}
+                        onChange={() => alternarArbitro(id)}
+                        style={{ width: 'auto', marginRight: 8 }}
+                      />
+                      {arbitro.nome}
+                    </label>
+                    {arbitrosSelecionados.includes(id) && (
+                      <>
+                        <label>Valor recebido (R$)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={valoresEscala[id] ?? ''}
+                          onChange={e => setValoresEscala(atual => ({ ...atual, [id]: e.target.value }))}
+                          placeholder="Ex.: 70,00"
+                          required
+                        />
+                      </>
+                    )}
+                  </article>
+                )
+              })}
 
-        {escalasDoHistorico.length === 0 ? (
-          <p>Nenhum registro encontrado para esse filtro.</p>
-        ) : escalasDoHistorico.map(item => (
-          <article className="arbitro" key={item.id}>
-            <strong>{item.arbitro?.nome || 'Árbitro'}</strong>
-            <span>Data: {formatarData(item.jogo.data_jogo)} • Horário: {item.jogo.horario || ''}</span>
-            <span>{item.jogo.competicao || ''}</span>
-            <span>{item.jogo.equipe_a} x {item.jogo.equipe_b}</span>
-            <span>Local: {item.jogo.local_jogo || 'Não informado'}</span>
-            <strong>Recebido: {formatarDinheiro(item.valor_recebido)}</strong>
-            {item.observacoes && <small>Observação: {item.observacoes}</small>}
-          </article>
-        ))}
+              <label>Observações da escala</label>
+              <input
+                value={observacoesEscala}
+                onChange={e => setObservacoesEscala(e.target.value)}
+                placeholder="Observações (opcional)"
+              />
 
-        <button type="button" className="atualizar" onClick={carregarArbitragem}>
-          Atualizar histórico
-        </button>
-      </section>
+              <button type="submit" disabled={salvandoEscala || !jogoEscala}>
+                {salvandoEscala ? 'Salvando escala...' : 'Salvar escala'}
+              </button>
+            </form>
 
-      <section className="painel">
-        <h2>{jogoEditando ? 'Editar jogo' : 'Cadastro de jogos'}</h2>
-        <form onSubmit={salvarJogo}>
-          <label>Data do jogo</label>
-          <input type="date" value={dataJogo} onChange={e => setDataJogo(e.target.value)} required />
-          <label>Horário</label>
-          <input type="time" value={horario} onChange={e => setHorario(e.target.value)} required />
-          <label>Competição</label>
-          <input value={competicao} onChange={e => setCompeticao(e.target.value)} placeholder="Nome da competição" required />
-          <label>Equipe A</label>
-          <input value={equipeA} onChange={e => setEquipeA(e.target.value)} placeholder="Nome da primeira equipe" required />
-          <label>Equipe B</label>
-          <input value={equipeB} onChange={e => setEquipeB(e.target.value)} placeholder="Nome da segunda equipe" required />
-          <label>Local do jogo</label>
-          <input value={localJogo} onChange={e => setLocalJogo(e.target.value)} placeholder="Arena / campo" />
-          <label>Observações</label>
-          <input value={observacoesJogo} onChange={e => setObservacoesJogo(e.target.value)} placeholder="Observações (opcional)" />
-          <button type="submit" disabled={salvandoJogo}>
-            {salvandoJogo ? 'Salvando...' : jogoEditando ? 'Salvar alterações' : 'Cadastrar jogo'}
-          </button>
-          {jogoEditando && (
-            <button type="button" className="atualizar" onClick={limparFormularioJogo}>
-              Cancelar edição
+            {jogoEscala && (
+              <>
+                <h3>Árbitros já escalados neste jogo</h3>
+                {arbitragem.filter(item => String(item.jogo_id) === String(jogoEscala)).length === 0 ? (
+                  <p>Nenhum árbitro escalado ainda.</p>
+                ) : arbitragem.filter(item => String(item.jogo_id) === String(jogoEscala)).map(item => {
+                  const arbitro = arbitros.find(a => String(a.id) === String(item.arbitro_id))
+                  return (
+                    <article className="arbitro" key={item.id}>
+                      <strong>{arbitro?.nome || 'Árbitro não encontrado'}</strong>
+                      <span>Recebido: {formatarDinheiro(item.valor_recebido)}</span>
+                      <button type="button" className="atualizar" onClick={() => excluirEscala(item)}>
+                        Retirar da escala
+                      </button>
+                    </article>
+                  )
+                })}
+              </>
+            )}
+          </section>
+        )}
+
+        {abaAtiva === 'historico' && (
+          <section className="painel">
+            <h2>Histórico individual de árbitros</h2>
+            <label>Selecione o árbitro</label>
+            <select value={arbitroHistorico} onChange={e => setArbitroHistorico(e.target.value)}>
+              <option value="">Todos os árbitros</option>
+              {arbitros.map(arbitro => (
+                <option key={arbitro.id} value={arbitro.id}>{arbitro.nome}</option>
+              ))}
+            </select>
+
+            <label>Data inicial</label>
+            <input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} />
+
+            <label>Data final</label>
+            <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} />
+
+            <h3>Quantidade de jogos: {escalasDoHistorico.length}</h3>
+            <h3>Total recebido: {formatarDinheiro(totalHistorico)}</h3>
+
+            {escalasDoHistorico.length === 0 ? (
+              <p>Nenhum registro encontrado para esse filtro.</p>
+            ) : escalasDoHistorico.map(item => (
+              <article className="arbitro" key={item.id}>
+                <strong>{item.arbitro?.nome || 'Árbitro'}</strong>
+                <span>Data: {formatarData(item.jogo.data_jogo)} • Horário: {item.jogo.horario || ''}</span>
+                <span>{item.jogo.competicao || ''}</span>
+                <span>{item.jogo.equipe_a} x {item.jogo.equipe_b}</span>
+                <span>Local: {item.jogo.local_jogo || 'Não informado'}</span>
+                <strong>Recebido: {formatarDinheiro(item.valor_recebido)}</strong>
+                {item.observacoes && <small>Observação: {item.observacoes}</small>}
+              </article>
+            ))}
+
+            <button type="button" className="atualizar" onClick={carregarArbitragem}>
+              Atualizar histórico
             </button>
-          )}
-        </form>
-      </section>
+          </section>
+        )}
 
-      <section className="painel">
-        <h2>Jogos cadastrados ({jogos.length})</h2>
-        {jogos.length === 0 ? <p>Nenhum jogo cadastrado.</p> : jogos.map(jogo => (
-          <article className="arbitro" key={jogo.id}>
-            <strong>{jogo.equipe_a} x {jogo.equipe_b}</strong>
-            <span>{formatarData(jogo.data_jogo)} • {jogo.horario || ''}</span>
-            <span>{jogo.competicao || ''}</span>
-            <span>{jogo.local_jogo || 'Local não informado'}</span>
-            {jogo.observacoes && <small>{jogo.observacoes}</small>}
-            <button type="button" className="atualizar" onClick={() => prepararEdicaoJogo(jogo)}>Editar</button>
-            <button type="button" onClick={() => excluirJogo(jogo)}>Excluir</button>
-          </article>
-        ))}
-        <button type="button" className="atualizar" onClick={carregarJogos}>Atualizar jogos</button>
-      </section>
+        {abaAtiva === 'jogos' && (
+          <>
+            <section className="painel">
+              <h2>{jogoEditando ? 'Editar jogo' : 'Cadastro de jogos'}</h2>
+              <form onSubmit={salvarJogo}>
+                <label>Data do jogo</label>
+                <input type="date" value={dataJogo} onChange={e => setDataJogo(e.target.value)} required />
+                <label>Horário</label>
+                <input type="time" value={horario} onChange={e => setHorario(e.target.value)} required />
+                <label>Competição</label>
+                <input value={competicao} onChange={e => setCompeticao(e.target.value)} placeholder="Nome da competição" required />
+                <label>Equipe A</label>
+                <input value={equipeA} onChange={e => setEquipeA(e.target.value)} placeholder="Nome da primeira equipe" required />
+                <label>Equipe B</label>
+                <input value={equipeB} onChange={e => setEquipeB(e.target.value)} placeholder="Nome da segunda equipe" required />
+                <label>Local do jogo</label>
+                <input value={localJogo} onChange={e => setLocalJogo(e.target.value)} placeholder="Arena / campo" />
+                <label>Observações</label>
+                <input value={observacoesJogo} onChange={e => setObservacoesJogo(e.target.value)} placeholder="Observações (opcional)" />
+                <button type="submit" disabled={salvandoJogo}>
+                  {salvandoJogo ? 'Salvando...' : jogoEditando ? 'Salvar alterações' : 'Cadastrar jogo'}
+                </button>
+                {jogoEditando && (
+                  <button type="button" className="atualizar" onClick={limparFormularioJogo}>
+                    Cancelar edição
+                  </button>
+                )}
+              </form>
+            </section>
 
-      <footer>FEF7AL • Sistema de Gestão de Arbitragem</footer>
+            <section className="painel">
+              <h2>Jogos cadastrados ({jogos.length})</h2>
+              {jogos.length === 0 ? <p>Nenhum jogo cadastrado.</p> : jogos.map(jogo => (
+                <article className="arbitro" key={jogo.id}>
+                  <strong>{jogo.equipe_a} x {jogo.equipe_b}</strong>
+                  <span>{formatarData(jogo.data_jogo)} • {jogo.horario || ''}</span>
+                  <span>{jogo.competicao || ''}</span>
+                  <span>{jogo.local_jogo || 'Local não informado'}</span>
+                  {jogo.observacoes && <small>{jogo.observacoes}</small>}
+                  <button type="button" className="atualizar" onClick={() => prepararEdicaoJogo(jogo)}>Editar</button>
+                  <button type="button" onClick={() => excluirJogo(jogo)}>Excluir</button>
+                </article>
+              ))}
+              <button type="button" className="atualizar" onClick={carregarJogos}>Atualizar jogos</button>
+            </section>
+          </>
+        )}
+
+        {abaAtiva === 'financeiro' && (
+          <section className="painel">
+            <h2>Financeiro</h2>
+            <p>Esta seção será usada para os fechamentos quinzenais dos árbitros.</p>
+            <p>O cálculo seguirá as regras definidas: percentual de 10%, mensalidade de R$ 5 quando houver trabalho, mínimo de R$ 30 e máximo de R$ 75 por quinzena.</p>
+            <p>O módulo financeiro será desenvolvido na próxima etapa.</p>
+          </section>
+        )}
+
+        <footer>FEF7AL • Sistema de Gestão de Arbitragem</footer>
+      </div>
     </main>
   )
 }
