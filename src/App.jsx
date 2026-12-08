@@ -251,7 +251,7 @@ export default function App() {
         arbitro_id: arbitro.id,
         inicio_periodo: periodoFinanceiro.inicio,
         fim_periodo: periodoFinanceiro.fim,
-        total_de_jogos: calculo.totalJogos,
+        total_jogos: calculo.totalJogos,
         total_recebido: calculo.totalRecebido,
         percentual: calculo.percentual,
         taxa: calculo.totalDevido,
