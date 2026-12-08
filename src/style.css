@@ -10,23 +10,25 @@ body {
   color: #172033;
 }
 
-.login,
-.app {
+.login {
   min-height: 100vh;
   padding: 24px 16px;
-}
-
-.login {
   display: flex;
   justify-content: center;
   align-items: center;
   background: linear-gradient(135deg, #101827, #263b55);
 }
 
+.app {
+  min-height: 100vh;
+  display: flex;
+  padding: 0;
+}
+
 .painel {
   background: white;
   width: 100%;
-  max-width: 650px;
+  max-width: 900px;
   margin: 20px auto;
   padding: 24px;
   border-radius: 14px;
@@ -54,26 +56,128 @@ body {
   color: #64748b;
 }
 
-header {
-  max-width: 650px;
-  margin: 0 auto;
-  padding: 20px;
-  border-radius: 14px;
+.menu-lateral {
+  width: 250px;
+  min-height: 100vh;
   background: #172033;
   color: white;
+  padding: 24px 15px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
 }
 
-header h1 {
+.marca {
+  padding: 5px 12px 25px;
+  border-bottom: 1px solid #344258;
+  margin-bottom: 20px;
+}
+
+.marca h1 {
   margin: 0;
   color: #f2c94c;
-  font-size: 28px;
+  font-size: 30px;
 }
 
-header p {
-  margin: 5px 0 0;
+.marca p {
+  margin: 6px 0 0;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.menu-lateral nav {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+button.item-menu {
+  width: 100%;
+  margin: 0;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 15px;
+  font-weight: normal;
+  border-radius: 8px;
+}
+
+button.item-menu span {
+  width: 25px;
+  text-align: center;
+  font-weight: bold;
+}
+
+button.item-menu:hover,
+button.item-menu.ativo {
+  background: #344258;
+  color: #f2c94c;
+}
+
+.menu-sair {
+  margin-top: auto !important;
+  width: 100% !important;
+}
+
+.conteudo-app {
+  flex: 1;
+  min-width: 0;
+  padding: 24px;
+}
+
+.topo-app {
+  max-width: 900px;
+  margin: 0 auto 20px;
+  padding: 18px 24px;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 18px rgba(0,0,0,.05);
+}
+
+.topo-app h2 {
+  margin: 0;
+  color: #172033;
+}
+
+.topo-app p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.resumo-inicio {
+  max-width: 900px;
+  margin: 20px auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.cartao-resumo {
+  background: white;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cartao-resumo span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.cartao-resumo strong {
+  color: #c62828;
+  font-size: 30px;
 }
 
 h2 {
@@ -87,16 +191,20 @@ label {
   font-weight: bold;
 }
 
-input {
+input,
+select {
   width: 100%;
   padding: 13px;
   border: 1px solid #ccd3df;
   border-radius: 8px;
   font-size: 16px;
   outline: none;
+  background: white;
+  color: #172033;
 }
 
-input:focus {
+input:focus,
+select:focus {
   border-color: #c62828;
 }
 
@@ -117,6 +225,11 @@ button:hover {
   opacity: .9;
 }
 
+button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
 .sair {
   width: auto;
   margin: 0;
@@ -135,6 +248,7 @@ button:hover {
   margin-top: 10px;
   border: 1px solid #e1e6ee;
   border-radius: 8px;
+  background: white;
 }
 
 .arbitro span,
@@ -149,18 +263,64 @@ button:hover {
 }
 
 footer {
+  max-width: 900px;
+  margin: 20px auto;
   text-align: center;
   padding: 20px;
   color: #64748b;
   font-size: 13px;
 }
 
-@media (max-width: 480px) {
-  .painel {
-    padding: 18px;
+@media (max-width: 700px) {
+  .app {
+    flex-direction: column;
   }
 
-  header h1 {
-    font-size: 24px;
+  .menu-lateral {
+    width: 100%;
+    min-height: auto;
+    height: auto;
+    position: relative;
+    padding: 15px;
+  }
+
+  .marca {
+    padding: 5px 8px 12px;
+    margin-bottom: 12px;
+  }
+
+  .marca h1 {
+    font-size: 25px;
+  }
+
+  .menu-lateral nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  button.item-menu {
+    font-size: 13px;
+    padding: 11px 8px;
+  }
+
+  .menu-sair {
+    margin-top: 12px !important;
+  }
+
+  .conteudo-app {
+    padding: 12px;
+  }
+
+  .topo-app {
+    padding: 16px;
+  }
+
+  .resumo-inicio {
+    grid-template-columns: 1fr;
+  }
+
+  .painel {
+    padding: 18px;
   }
 }
