@@ -57,6 +57,11 @@ export default function App() {
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
 
+  const [mesHistorico, setMesHistorico] = useState(obterMesAtual())
+  const [quinzenaHistorico, setQuinzenaHistorico] = useState('1')
+  const [fechamentoHistorico, setFechamentoHistorico] = useState(null)
+  const [carregandoFechamentoHistorico, setCarregandoFechamentoHistorico] = useState(false)
+
   const [mesFinanceiro, setMesFinanceiro] = useState(obterMesAtual())
   const [quinzenaFinanceira, setQuinzenaFinanceira] = useState('1')
   const [fechamentos, setFechamentos] = useState([])
@@ -64,6 +69,7 @@ export default function App() {
   const [salvandoFechamento, setSalvandoFechamento] = useState(false)
 
   const periodoFinanceiro = obterPeriodo(mesFinanceiro, quinzenaFinanceira)
+  const periodoHistorico = obterPeriodo(mesHistorico, quinzenaHistorico)
 
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(
@@ -99,23 +105,56 @@ export default function App() {
     }
   }, [sessao, abaAtiva, periodoFinanceiro.inicio, periodoFinanceiro.fim])
 
+  useEffect(() => {
+    async function buscarFechamentoHistorico() {
+      setFechamentoHistorico(null)
+
+      if (!sessao || !arbitroHistorico) return
+
+      setCarregandoFechamentoHistorico(true)
+
+      const { data, error } = await supabase
+        .from('fechamentos')
+        .select('*')
+        .eq('arbitro_id', arbitroHistorico)
+        .eq('inicio_periodo', periodoHistorico.inicio)
+        .eq('fim_periodo', periodoHistorico.fim)
+        .maybeSingle()
+
+      setCarregandoFechamentoHistorico(false)
+
+      if (error) {
+        setMensagem('Erro ao consultar fechamento do histórico: ' + error.message)
+        return
+      }
+
+      setFechamentoHistorico(data || null)
+    }
+
+    buscarFechamentoHistorico()
+  }, [sessao, arbitroHistorico, periodoHistorico.inicio, periodoHistorico.fim])
+
   async function entrar(e) {
     e.preventDefault()
     setMensagem('')
+
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password: senha
     })
+
     if (error) setMensagem('Erro no login: ' + error.message)
   }
 
   async function recuperarSenha(e) {
     e.preventDefault()
     setMensagem('')
+
     const { error } = await supabase.auth.resetPasswordForEmail(
       email.trim(),
       { redirectTo: window.location.origin }
     )
+
     if (error) setMensagem(error.message)
     else setMensagem('E-mail de recuperação enviado. Verifique sua caixa de entrada.')
   }
@@ -128,12 +167,14 @@ export default function App() {
       setMensagem('A senha precisa ter pelo menos 6 caracteres.')
       return
     }
+
     if (novaSenha !== confirmarSenha) {
       setMensagem('As senhas não são iguais.')
       return
     }
 
     const { error } = await supabase.auth.updateUser({ password: novaSenha })
+
     if (error) {
       setMensagem('Não foi possível alterar a senha: ' + error.message)
       return
@@ -378,6 +419,7 @@ export default function App() {
     const confirmado = window.confirm(
       `Tem certeza que deseja excluir o jogo ${jogo.equipe_a} x ${jogo.equipe_b}?`
     )
+
     if (!confirmado) return
 
     const { error } = await supabase.from('jogos').delete().eq('id', jogo.id)
@@ -393,21 +435,25 @@ export default function App() {
 
   function selecionarJogoParaEscala(id) {
     setJogoEscala(id)
+
     const existentes = arbitragem.filter(
       item => String(item.jogo_id) === String(id)
     )
+
     setArbitrosSelecionados(existentes.map(item => String(item.arbitro_id)))
 
     const valores = {}
     existentes.forEach(item => {
       valores[String(item.arbitro_id)] = item.valor_recebido ?? ''
     })
+
     setValoresEscala(valores)
     setObservacoesEscala('')
   }
 
   function alternarArbitro(id) {
     const chave = String(id)
+
     setArbitrosSelecionados(atual =>
       atual.includes(chave)
         ? atual.filter(item => item !== chave)
@@ -423,14 +469,19 @@ export default function App() {
       setMensagem('Selecione um jogo.')
       return
     }
+
     if (arbitrosSelecionados.length === 0) {
       setMensagem('Selecione pelo menos um árbitro.')
       return
     }
 
     for (const id of arbitrosSelecionados) {
-      if (valoresEscala[id] === '' || valoresEscala[id] === undefined ||
-          Number.isNaN(Number(valoresEscala[id])) || Number(valoresEscala[id]) < 0) {
+      if (
+        valoresEscala[id] === '' ||
+        valoresEscala[id] === undefined ||
+        Number.isNaN(Number(valoresEscala[id])) ||
+        Number(valoresEscala[id]) < 0
+      ) {
         setMensagem('Informe um valor válido para cada árbitro selecionado.')
         return
       }
@@ -441,7 +492,7 @@ export default function App() {
     for (const id of arbitrosSelecionados) {
       const existente = arbitragem.find(
         item => String(item.jogo_id) === String(jogoEscala) &&
-                String(item.arbitro_id) === String(id)
+          String(item.arbitro_id) === String(id)
       )
 
       const dados = {
@@ -470,9 +521,11 @@ export default function App() {
 
   async function excluirEscala(item) {
     const arbitro = arbitros.find(a => String(a.id) === String(item.arbitro_id))
+
     const confirmado = window.confirm(
       `Deseja retirar ${arbitro?.nome || 'este árbitro'} da escala?`
     )
+
     if (!confirmado) return
 
     const { error } = await supabase
@@ -480,8 +533,9 @@ export default function App() {
       .delete()
       .eq('id', item.id)
 
-    if (error) setMensagem('Erro ao retirar árbitro: ' + error.message)
-    else {
+    if (error) {
+      setMensagem('Erro ao retirar árbitro: ' + error.message)
+    } else {
       setMensagem('Árbitro retirado da escala.')
       await carregarArbitragem()
       selecionarJogoParaEscala(jogoEscala)
@@ -520,6 +574,34 @@ export default function App() {
     (total, item) => total + Number(item.valor_recebido || 0), 0
   )
 
+  const jogosDaQuinzena = arbitragem
+    .filter(item => String(item.arbitro_id) === String(arbitroHistorico))
+    .map(item => ({
+      ...item,
+      jogo: jogos.find(j => String(j.id) === String(item.jogo_id))
+    }))
+    .filter(item =>
+      item.jogo &&
+      item.jogo.data_jogo >= periodoHistorico.inicio &&
+      item.jogo.data_jogo <= periodoHistorico.fim
+    )
+    .sort((a, b) => {
+      const dataA = `${a.jogo.data_jogo || ''} ${a.jogo.horario || ''}`
+      const dataB = `${b.jogo.data_jogo || ''} ${b.jogo.horario || ''}`
+      return dataA.localeCompare(dataB)
+    })
+
+  const totalRecebidoQuinzena = jogosDaQuinzena.reduce(
+    (total, item) => total + Number(item.valor_recebido || 0), 0
+  )
+
+  const percentualQuinzena = totalRecebidoQuinzena * 0.10
+  const mensalidadeQuinzena = totalRecebidoQuinzena > 0 ? 5 : 0
+
+  const totalDevidoQuinzena = totalRecebidoQuinzena > 0
+    ? Math.min(75, Math.max(30, percentualQuinzena + mensalidadeQuinzena))
+    : 30
+
   async function sair() {
     await supabase.auth.signOut()
     setArbitros([])
@@ -537,13 +619,29 @@ export default function App() {
           <h1>FEF7AL</h1>
           <h2>Redefinir senha</h2>
           <p>Digite e confirme sua nova senha.</p>
+
           <form onSubmit={salvarNovaSenha}>
             <label>Nova senha</label>
-            <input type="password" value={novaSenha} onChange={e => setNovaSenha(e.target.value)} minLength={6} required />
+            <input
+              type="password"
+              value={novaSenha}
+              onChange={e => setNovaSenha(e.target.value)}
+              minLength={6}
+              required
+            />
+
             <label>Confirmar nova senha</label>
-            <input type="password" value={confirmarSenha} onChange={e => setConfirmarSenha(e.target.value)} minLength={6} required />
+            <input
+              type="password"
+              value={confirmarSenha}
+              onChange={e => setConfirmarSenha(e.target.value)}
+              minLength={6}
+              required
+            />
+
             <button type="submit">Salvar nova senha</button>
           </form>
+
           {mensagem && <p className="mensagem">{mensagem}</p>}
         </section>
       </main>
@@ -556,33 +654,70 @@ export default function App() {
         <section className="painel">
           <h1>FEF7AL</h1>
           <h2>Gestão de Arbitragem</h2>
+
           {modo === 'recuperar' ? (
             <>
               <p>Informe seu e-mail para receber o link de recuperação.</p>
+
               <form onSubmit={recuperarSenha}>
                 <label>E-mail cadastrado</label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
                 <button type="submit">Enviar recuperação</button>
               </form>
-              <button type="button" className="atualizar" onClick={() => { setModo('login'); setMensagem('') }}>
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={() => {
+                  setModo('login')
+                  setMensagem('')
+                }}
+              >
                 Voltar ao login
               </button>
             </>
           ) : (
             <>
               <p>Acesse com seu e-mail e senha.</p>
+
               <form onSubmit={entrar}>
                 <label>E-mail</label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
+
                 <label>Senha</label>
-                <input type="password" value={senha} onChange={e => setSenha(e.target.value)} required />
+                <input
+                  type="password"
+                  value={senha}
+                  onChange={e => setSenha(e.target.value)}
+                  required
+                />
+
                 <button type="submit">Entrar</button>
               </form>
-              <button type="button" className="atualizar" onClick={() => { setModo('recuperar'); setMensagem('') }}>
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={() => {
+                  setModo('recuperar')
+                  setMensagem('')
+                }}
+              >
                 Esqueci minha senha
               </button>
             </>
           )}
+
           {mensagem && <p className="mensagem">{mensagem}</p>}
         </section>
       </main>
@@ -599,9 +734,11 @@ export default function App() {
   ]
 
   const resumoFinanceiro = arbitros.map(calcularFinanceiro)
+
   const totalGeralFinanceiro = resumoFinanceiro.reduce(
     (total, item) => total + item.totalDevido, 0
   )
+
   const totalPagoFinanceiro = resumoFinanceiro.reduce(
     (total, item) => total + (item.fechamentoSalvo?.pago ? item.totalDevido : 0), 0
   )
@@ -628,7 +765,9 @@ export default function App() {
           ))}
         </nav>
 
-        <button className="sair menu-sair" onClick={sair}>Sair do sistema</button>
+        <button className="sair menu-sair" onClick={sair}>
+          Sair do sistema
+        </button>
       </aside>
 
       <div className="conteudo-app">
@@ -657,10 +796,12 @@ export default function App() {
                 <span>Árbitros cadastrados</span>
                 <strong>{arbitros.length}</strong>
               </article>
+
               <article className="cartao-resumo">
                 <span>Jogos cadastrados</span>
                 <strong>{jogos.length}</strong>
               </article>
+
               <article className="cartao-resumo">
                 <span>Escalas registradas</span>
                 <strong>{arbitragem.length}</strong>
@@ -673,25 +814,45 @@ export default function App() {
           <>
             <section className="painel">
               <h2>Cadastro de árbitros</h2>
+
               <form onSubmit={cadastrarArbitro}>
                 <label>Nome do árbitro</label>
-                <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Digite o nome" required />
+                <input
+                  value={nome}
+                  onChange={e => setNome(e.target.value)}
+                  placeholder="Digite o nome"
+                  required
+                />
+
                 <label>Telefone</label>
-                <input value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="Digite o telefone" />
+                <input
+                  value={telefone}
+                  onChange={e => setTelefone(e.target.value)}
+                  placeholder="Digite o telefone"
+                />
+
                 <button type="submit">Cadastrar árbitro</button>
               </form>
             </section>
 
             <section className="painel">
               <h2>Árbitros cadastrados ({arbitros.length})</h2>
-              {arbitros.length === 0 ? <p>Nenhum árbitro cadastrado.</p> : arbitros.map(arbitro => (
-                <article className="arbitro" key={arbitro.id}>
-                  <strong>{arbitro.nome}</strong>
-                  <span>{arbitro.telefone || 'Sem telefone'}</span>
-                  <small>{arbitro.ativo ? 'Ativo' : 'Inativo'}</small>
-                </article>
-              ))}
-              <button className="atualizar" onClick={carregarArbitros}>Atualizar lista</button>
+
+              {arbitros.length === 0 ? (
+                <p>Nenhum árbitro cadastrado.</p>
+              ) : (
+                arbitros.map(arbitro => (
+                  <article className="arbitro" key={arbitro.id}>
+                    <strong>{arbitro.nome}</strong>
+                    <span>{arbitro.telefone || 'Sem telefone'}</span>
+                    <small>{arbitro.ativo ? 'Ativo' : 'Inativo'}</small>
+                  </article>
+                ))
+              )}
+
+              <button className="atualizar" onClick={carregarArbitros}>
+                Atualizar lista
+              </button>
             </section>
           </>
         )}
@@ -699,10 +860,17 @@ export default function App() {
         {abaAtiva === 'escalas' && (
           <section className="painel">
             <h2>Escala de arbitragem</h2>
+
             <form onSubmit={salvarEscala}>
               <label>Selecione o jogo</label>
-              <select value={jogoEscala} onChange={e => selecionarJogoParaEscala(e.target.value)} required>
+
+              <select
+                value={jogoEscala}
+                onChange={e => selecionarJogoParaEscala(e.target.value)}
+                required
+              >
                 <option value="">Escolha um jogo</option>
+
                 {jogos.map(jogo => (
                   <option key={jogo.id} value={jogo.id}>
                     {formatarData(jogo.data_jogo)} - {jogo.horario} - {jogo.equipe_a} x {jogo.equipe_b}
@@ -711,8 +879,10 @@ export default function App() {
               </select>
 
               <label>Selecione os árbitros e informe o valor de cada um</label>
+
               {arbitros.filter(a => a.ativo).map(arbitro => {
                 const id = String(arbitro.id)
+
                 return (
                   <article className="arbitro" key={id}>
                     <label>
@@ -724,6 +894,7 @@ export default function App() {
                       />
                       {arbitro.nome}
                     </label>
+
                     {arbitrosSelecionados.includes(id) && (
                       <>
                         <label>Valor recebido (R$)</label>
@@ -732,7 +903,10 @@ export default function App() {
                           min="0"
                           step="0.01"
                           value={valoresEscala[id] ?? ''}
-                          onChange={e => setValoresEscala(atual => ({ ...atual, [id]: e.target.value }))}
+                          onChange={e => setValoresEscala(atual => ({
+                            ...atual,
+                            [id]: e.target.value
+                          }))}
                           placeholder="Ex.: 70,00"
                           required
                         />
@@ -757,89 +931,290 @@ export default function App() {
             {jogoEscala && (
               <>
                 <h3>Árbitros já escalados neste jogo</h3>
+
                 {arbitragem.filter(item => String(item.jogo_id) === String(jogoEscala)).length === 0 ? (
                   <p>Nenhum árbitro escalado ainda.</p>
-                ) : arbitragem.filter(item => String(item.jogo_id) === String(jogoEscala)).map(item => {
-                  const arbitro = arbitros.find(a => String(a.id) === String(item.arbitro_id))
-                  return (
-                    <article className="arbitro" key={item.id}>
-                      <strong>{arbitro?.nome || 'Árbitro não encontrado'}</strong>
-                      <span>Recebido: {formatarDinheiro(item.valor_recebido)}</span>
-                      <button type="button" className="atualizar" onClick={() => excluirEscala(item)}>
-                        Retirar da escala
-                      </button>
-                    </article>
-                  )
-                })}
+                ) : (
+                  arbitragem
+                    .filter(item => String(item.jogo_id) === String(jogoEscala))
+                    .map(item => {
+                      const arbitro = arbitros.find(
+                        a => String(a.id) === String(item.arbitro_id)
+                      )
+
+                      return (
+                        <article className="arbitro" key={item.id}>
+                          <strong>{arbitro?.nome || 'Árbitro não encontrado'}</strong>
+                          <span>Recebido: {formatarDinheiro(item.valor_recebido)}</span>
+
+                          <button
+                            type="button"
+                            className="atualizar"
+                            onClick={() => excluirEscala(item)}
+                          >
+                            Retirar da escala
+                          </button>
+                        </article>
+                      )
+                    })
+                )}
               </>
             )}
           </section>
         )}
 
         {abaAtiva === 'historico' && (
-          <section className="painel">
-            <h2>Histórico individual de árbitros</h2>
-            <label>Selecione o árbitro</label>
-            <select value={arbitroHistorico} onChange={e => setArbitroHistorico(e.target.value)}>
-              <option value="">Todos os árbitros</option>
-              {arbitros.map(arbitro => (
-                <option key={arbitro.id} value={arbitro.id}>{arbitro.nome}</option>
-              ))}
-            </select>
+          <>
+            <section className="painel">
+              <h2>Histórico individual de árbitros</h2>
 
-            <label>Data inicial</label>
-            <input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} />
+              <label>Selecione o árbitro</label>
+              <select
+                value={arbitroHistorico}
+                onChange={e => setArbitroHistorico(e.target.value)}
+              >
+                <option value="">Todos os árbitros</option>
+                {arbitros.map(arbitro => (
+                  <option key={arbitro.id} value={arbitro.id}>
+                    {arbitro.nome}
+                  </option>
+                ))}
+              </select>
 
-            <label>Data final</label>
-            <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} />
+              <label>Data inicial</label>
+              <input
+                type="date"
+                value={dataInicio}
+                onChange={e => setDataInicio(e.target.value)}
+              />
 
-            <h3>Quantidade de jogos: {escalasDoHistorico.length}</h3>
-            <h3>Total recebido: {formatarDinheiro(totalHistorico)}</h3>
+              <label>Data final</label>
+              <input
+                type="date"
+                value={dataFim}
+                onChange={e => setDataFim(e.target.value)}
+              />
 
-            {escalasDoHistorico.length === 0 ? (
-              <p>Nenhum registro encontrado para esse filtro.</p>
-            ) : escalasDoHistorico.map(item => (
-              <article className="arbitro" key={item.id}>
-                <strong>{item.arbitro?.nome || 'Árbitro'}</strong>
-                <span>Data: {formatarData(item.jogo.data_jogo)} • Horário: {item.jogo.horario || ''}</span>
-                <span>{item.jogo.competicao || ''}</span>
-                <span>{item.jogo.equipe_a} x {item.jogo.equipe_b}</span>
-                <span>Local: {item.jogo.local_jogo || 'Não informado'}</span>
-                <strong>Recebido: {formatarDinheiro(item.valor_recebido)}</strong>
-                {item.observacoes && <small>Observação: {item.observacoes}</small>}
-              </article>
-            ))}
+              <h3>Quantidade de jogos: {escalasDoHistorico.length}</h3>
+              <h3>Total recebido: {formatarDinheiro(totalHistorico)}</h3>
 
-            <button type="button" className="atualizar" onClick={carregarArbitragem}>
-              Atualizar histórico
-            </button>
-          </section>
+              {escalasDoHistorico.length === 0 ? (
+                <p>Nenhum registro encontrado para esse filtro.</p>
+              ) : (
+                escalasDoHistorico.map(item => (
+                  <article className="arbitro" key={item.id}>
+                    <strong>{item.arbitro?.nome || 'Árbitro'}</strong>
+                    <span>
+                      Data: {formatarData(item.jogo.data_jogo)} • Horário: {item.jogo.horario || ''}
+                    </span>
+                    <span>{item.jogo.competicao || ''}</span>
+                    <span>{item.jogo.equipe_a} x {item.jogo.equipe_b}</span>
+                    <span>Local: {item.jogo.local_jogo || 'Não informado'}</span>
+                    <strong>Recebido: {formatarDinheiro(item.valor_recebido)}</strong>
+                    {item.observacoes && <small>Observação: {item.observacoes}</small>}
+                  </article>
+                ))
+              )}
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={carregarArbitragem}
+              >
+                Atualizar histórico
+              </button>
+            </section>
+
+            <section className="painel relatorio-quinzena">
+              <h2>Relatório financeiro da quinzena</h2>
+              <p>
+                Escolha o árbitro, o mês e a quinzena para consultar os jogos
+                e o resumo financeiro.
+              </p>
+
+              <label>Árbitro</label>
+              <select
+                value={arbitroHistorico}
+                onChange={e => setArbitroHistorico(e.target.value)}
+                required
+              >
+                <option value="">Selecione um árbitro</option>
+                {arbitros.map(arbitro => (
+                  <option key={arbitro.id} value={arbitro.id}>
+                    {arbitro.nome}
+                  </option>
+                ))}
+              </select>
+
+              <label>Mês</label>
+              <input
+                type="month"
+                value={mesHistorico}
+                onChange={e => setMesHistorico(e.target.value)}
+              />
+
+              <label>Quinzena</label>
+              <select
+                value={quinzenaHistorico}
+                onChange={e => setQuinzenaHistorico(e.target.value)}
+              >
+                <option value="1">1ª quinzena — dia 1 ao dia 15</option>
+                <option value="2">2ª quinzena — dia 16 até o fim do mês</option>
+              </select>
+
+              <p>
+                <strong>Período:</strong> {formatarData(periodoHistorico.inicio)}
+                {' '}até{' '}
+                {formatarData(periodoHistorico.fim)}
+              </p>
+
+              {!arbitroHistorico ? (
+                <p>Selecione um árbitro para montar o relatório.</p>
+              ) : (
+                <>
+                  <div className="resumo-inicio">
+                    <article className="cartao-resumo">
+                      <span>Jogos realizados</span>
+                      <strong>{jogosDaQuinzena.length}</strong>
+                    </article>
+
+                    <article className="cartao-resumo">
+                      <span>Total recebido</span>
+                      <strong>{formatarDinheiro(totalRecebidoQuinzena)}</strong>
+                    </article>
+
+                    <article className="cartao-resumo">
+                      <span>10% da taxa</span>
+                      <strong>{formatarDinheiro(percentualQuinzena)}</strong>
+                    </article>
+
+                    <article className="cartao-resumo">
+                      <span>Mensalidade</span>
+                      <strong>{formatarDinheiro(mensalidadeQuinzena)}</strong>
+                    </article>
+                  </div>
+
+                  <h3>
+                    Total a pagar à FEF7AL: {formatarDinheiro(totalDevidoQuinzena)}
+                  </h3>
+
+                  {carregandoFechamentoHistorico ? (
+                    <p>Consultando situação do pagamento...</p>
+                  ) : (
+                    <p>
+                      <strong>Situação:</strong>{' '}
+                      {fechamentoHistorico?.pago ? 'PAGO' : 'PENDENTE'}
+                      {!fechamentoHistorico && ' — fechamento ainda não salvo no Financeiro'}
+                    </p>
+                  )}
+
+                  <h3>Jogos da quinzena ({jogosDaQuinzena.length})</h3>
+
+                  {jogosDaQuinzena.length === 0 ? (
+                    <p>Nenhum jogo encontrado nesta quinzena.</p>
+                  ) : (
+                    jogosDaQuinzena.map(item => (
+                      <article className="arbitro" key={item.id}>
+                        <strong>
+                          {formatarData(item.jogo.data_jogo)} • {item.jogo.horario || ''}
+                        </strong>
+                        <span>{item.jogo.competicao || 'Competição não informada'}</span>
+                        <strong>{item.jogo.equipe_a} x {item.jogo.equipe_b}</strong>
+                        <span>Local: {item.jogo.local_jogo || 'Não informado'}</span>
+                        <span>Valor recebido: {formatarDinheiro(item.valor_recebido)}</span>
+                        {item.observacoes && (
+                          <small>Observação: {item.observacoes}</small>
+                        )}
+                        {item.jogo.observacoes && (
+                          <small>Observação do jogo: {item.jogo.observacoes}</small>
+                        )}
+                      </article>
+                    ))
+                  )}
+
+                  <button type="button" onClick={() => window.print()}>
+                    Imprimir / Salvar relatório em PDF
+                  </button>
+                </>
+              )}
+            </section>
+          </>
         )}
 
         {abaAtiva === 'jogos' && (
           <>
             <section className="painel">
               <h2>{jogoEditando ? 'Editar jogo' : 'Cadastro de jogos'}</h2>
+
               <form onSubmit={salvarJogo}>
                 <label>Data do jogo</label>
-                <input type="date" value={dataJogo} onChange={e => setDataJogo(e.target.value)} required />
+                <input
+                  type="date"
+                  value={dataJogo}
+                  onChange={e => setDataJogo(e.target.value)}
+                  required
+                />
+
                 <label>Horário</label>
-                <input type="time" value={horario} onChange={e => setHorario(e.target.value)} required />
+                <input
+                  type="time"
+                  value={horario}
+                  onChange={e => setHorario(e.target.value)}
+                  required
+                />
+
                 <label>Competição</label>
-                <input value={competicao} onChange={e => setCompeticao(e.target.value)} placeholder="Nome da competição" required />
+                <input
+                  value={competicao}
+                  onChange={e => setCompeticao(e.target.value)}
+                  placeholder="Nome da competição"
+                  required
+                />
+
                 <label>Equipe A</label>
-                <input value={equipeA} onChange={e => setEquipeA(e.target.value)} placeholder="Nome da primeira equipe" required />
+                <input
+                  value={equipeA}
+                  onChange={e => setEquipeA(e.target.value)}
+                  placeholder="Nome da primeira equipe"
+                  required
+                />
+
                 <label>Equipe B</label>
-                <input value={equipeB} onChange={e => setEquipeB(e.target.value)} placeholder="Nome da segunda equipe" required />
+                <input
+                  value={equipeB}
+                  onChange={e => setEquipeB(e.target.value)}
+                  placeholder="Nome da segunda equipe"
+                  required
+                />
+
                 <label>Local do jogo</label>
-                <input value={localJogo} onChange={e => setLocalJogo(e.target.value)} placeholder="Arena / campo" />
+                <input
+                  value={localJogo}
+                  onChange={e => setLocalJogo(e.target.value)}
+                  placeholder="Arena / campo"
+                />
+
                 <label>Observações</label>
-                <input value={observacoesJogo} onChange={e => setObservacoesJogo(e.target.value)} placeholder="Observações (opcional)" />
+                <input
+                  value={observacoesJogo}
+                  onChange={e => setObservacoesJogo(e.target.value)}
+                  placeholder="Observações (opcional)"
+                />
+
                 <button type="submit" disabled={salvandoJogo}>
-                  {salvandoJogo ? 'Salvando...' : jogoEditando ? 'Salvar alterações' : 'Cadastrar jogo'}
+                  {salvandoJogo
+                    ? 'Salvando...'
+                    : jogoEditando
+                      ? 'Salvar alterações'
+                      : 'Cadastrar jogo'}
                 </button>
+
                 {jogoEditando && (
-                  <button type="button" className="atualizar" onClick={limparFormularioJogo}>
+                  <button
+                    type="button"
+                    className="atualizar"
+                    onClick={limparFormularioJogo}
+                  >
                     Cancelar edição
                   </button>
                 )}
@@ -848,18 +1223,42 @@ export default function App() {
 
             <section className="painel">
               <h2>Jogos cadastrados ({jogos.length})</h2>
-              {jogos.length === 0 ? <p>Nenhum jogo cadastrado.</p> : jogos.map(jogo => (
-                <article className="arbitro" key={jogo.id}>
-                  <strong>{jogo.equipe_a} x {jogo.equipe_b}</strong>
-                  <span>{formatarData(jogo.data_jogo)} • {jogo.horario || ''}</span>
-                  <span>{jogo.competicao || ''}</span>
-                  <span>{jogo.local_jogo || 'Local não informado'}</span>
-                  {jogo.observacoes && <small>{jogo.observacoes}</small>}
-                  <button type="button" className="atualizar" onClick={() => prepararEdicaoJogo(jogo)}>Editar</button>
-                  <button type="button" onClick={() => excluirJogo(jogo)}>Excluir</button>
-                </article>
-              ))}
-              <button type="button" className="atualizar" onClick={carregarJogos}>Atualizar jogos</button>
+
+              {jogos.length === 0 ? (
+                <p>Nenhum jogo cadastrado.</p>
+              ) : (
+                jogos.map(jogo => (
+                  <article className="arbitro" key={jogo.id}>
+                    <strong>{jogo.equipe_a} x {jogo.equipe_b}</strong>
+                    <span>
+                      {formatarData(jogo.data_jogo)} • {jogo.horario || ''}
+                    </span>
+                    <span>{jogo.competicao || ''}</span>
+                    <span>{jogo.local_jogo || 'Local não informado'}</span>
+                    {jogo.observacoes && <small>{jogo.observacoes}</small>}
+
+                    <button
+                      type="button"
+                      className="atualizar"
+                      onClick={() => prepararEdicaoJogo(jogo)}
+                    >
+                      Editar
+                    </button>
+
+                    <button type="button" onClick={() => excluirJogo(jogo)}>
+                      Excluir
+                    </button>
+                  </article>
+                ))
+              )}
+
+              <button
+                type="button"
+                className="atualizar"
+                onClick={carregarJogos}
+              >
+                Atualizar jogos
+              </button>
             </section>
           </>
         )}
@@ -887,17 +1286,29 @@ export default function App() {
               </select>
 
               <p>
-                <strong>Período:</strong> {formatarData(periodoFinanceiro.inicio)} até {formatarData(periodoFinanceiro.fim)}
+                <strong>Período:</strong>{' '}
+                {formatarData(periodoFinanceiro.inicio)} até{' '}
+                {formatarData(periodoFinanceiro.fim)}
               </p>
 
-              <p><strong>Regra:</strong> 10% do recebido + R$ 5 de mensalidade quando houver trabalho, com mínimo de R$ 30 e máximo de R$ 75. Sem trabalho, o valor é R$ 30.</p>
+              <p>
+                <strong>Regra:</strong> 10% do recebido + R$ 5 de mensalidade
+                quando houver trabalho, com mínimo de R$ 30 e máximo de R$ 75.
+                Sem trabalho, o valor é R$ 30.
+              </p>
 
               <button
                 type="button"
                 onClick={salvarFechamento}
-                disabled={salvandoFechamento || carregandoFechamentos || arbitros.length === 0}
+                disabled={
+                  salvandoFechamento ||
+                  carregandoFechamentos ||
+                  arbitros.length === 0
+                }
               >
-                {salvandoFechamento ? 'Salvando fechamentos...' : 'Salvar fechamento da quinzena'}
+                {salvandoFechamento
+                  ? 'Salvando fechamentos...'
+                  : 'Salvar fechamento da quinzena'}
               </button>
 
               <button
@@ -912,9 +1323,18 @@ export default function App() {
 
             <section className="painel">
               <h2>Resumo financeiro</h2>
-              <p><strong>Total devido:</strong> {formatarDinheiro(totalGeralFinanceiro)}</p>
-              <p><strong>Total já pago:</strong> {formatarDinheiro(totalPagoFinanceiro)}</p>
-              <p><strong>Total pendente:</strong> {formatarDinheiro(totalGeralFinanceiro - totalPagoFinanceiro)}</p>
+              <p>
+                <strong>Total devido:</strong>{' '}
+                {formatarDinheiro(totalGeralFinanceiro)}
+              </p>
+              <p>
+                <strong>Total já pago:</strong>{' '}
+                {formatarDinheiro(totalPagoFinanceiro)}
+              </p>
+              <p>
+                <strong>Total pendente:</strong>{' '}
+                {formatarDinheiro(totalGeralFinanceiro - totalPagoFinanceiro)}
+              </p>
             </section>
 
             <section className="painel">
@@ -949,12 +1369,15 @@ export default function App() {
                         >
                           {item.fechamentoSalvo.pago ? 'PAGO' : 'PENDENTE'}
                         </span>
+
                         <button
                           type="button"
                           className="atualizar"
                           onClick={() => alterarPagamento(item.fechamentoSalvo)}
                         >
-                          {item.fechamentoSalvo.pago ? 'Desmarcar pagamento' : 'Marcar como pago'}
+                          {item.fechamentoSalvo.pago
+                            ? 'Desmarcar pagamento'
+                            : 'Marcar como pago'}
                         </button>
                       </>
                     ) : (
