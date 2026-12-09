@@ -743,7 +743,20 @@ export default function App() {
   const totalPagoFinanceiro = resumoFinanceiro.reduce(
     (total, item) => total + (item.fechamentoSalvo?.pago ? item.totalDevido : 0), 0
   )
+const linhasRelatorioColetivo = resumoFinanceiro.map(item => ({
+  ...item,
+  pago: Boolean(item.fechamentoSalvo?.pago)
+}))
 
+const totalRecebidoColetivo = linhasRelatorioColetivo.reduce(
+  (total, item) => total + Number(item.totalRecebido || 0), 0
+)
+
+const totalJogosColetivo = linhasRelatorioColetivo.reduce(
+  (total, item) => total + Number(item.totalJogos || 0), 0
+)
+
+const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
   return (
     <main className="app">
       <aside className="menu-lateral">
