@@ -1356,6 +1356,81 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
             </section>
 
             <section className="painel">
+           
+<section className="painel">
+  <h2>Relatório coletivo da quinzena</h2>
+
+  <p>
+    Todos os árbitros no período selecionado, inclusive quem não trabalhou.
+  </p>
+
+  <p>
+    <strong>Período:</strong>{" "}
+    {formatarData(periodoFinanceiro.inicio)} até{" "}
+    {formatarData(periodoFinanceiro.fim)}
+  </p>
+
+  <div style={{ overflowX: 'auto', width: '100%' }}>
+    <table style={{
+      width: '100%',
+      borderCollapse: 'collapse',
+      minWidth: '760px'
+    }}>
+      <thead>
+        <tr>
+          <th>Árbitro</th>
+          <th>Jogos</th>
+          <th>Total recebido</th>
+          <th>10%</th>
+          <th>Mensalidade</th>
+          <th>Total devido</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {linhasRelatorioColetivo.map(item => (
+          <tr key={item.arbitro.id}>
+            <td>{item.arbitro.nome}</td>
+            <td>{item.totalJogos}</td>
+            <td>{formatarDinheiro(item.totalRecebido)}</td>
+            <td>{formatarDinheiro(item.percentual)}</td>
+            <td>{formatarDinheiro(item.mensalidade)}</td>
+            <td>{formatarDinheiro(item.totalDevido)}</td>
+            <td>{item.pago ? 'PAGO' : 'PENDENTE'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <hr />
+
+  <h3>Totais gerais da quinzena</h3>
+
+  <p><strong>Quantidade de árbitros:</strong> {linhasRelatorioColetivo.length}</p>
+  <p><strong>Total de jogos:</strong> {totalJogosColetivo}</p>
+  <p><strong>Total recebido:</strong> {formatarDinheiro(totalRecebidoColetivo)}</p>
+  <p><strong>Total devido à FEF7AL:</strong> {formatarDinheiro(totalGeralFinanceiro)}</p>
+  <p><strong>Total pago:</strong> {formatarDinheiro(totalPagoFinanceiro)}</p>
+  <p><strong>Total pendente:</strong> {formatarDinheiro(totalPendenteFinanceiro)}</p>
+
+  <button
+    type="button"
+    onClick={() => gerarRelatorioColetivoPDF({
+      periodo: {
+        inicio: periodoFinanceiro.inicio,
+        fim: periodoFinanceiro.fim,
+        inicioBR: formatarData(periodoFinanceiro.inicio),
+        fimBR: formatarData(periodoFinanceiro.fim)
+      },
+      linhas: linhasRelatorioColetivo
+    })}
+  >
+    Gerar relatório coletivo em PDF
+  </button>
+</section>
+
               <h2>Resumo financeiro</h2>
               <p>
                 <strong>Total devido:</strong>{' '}
