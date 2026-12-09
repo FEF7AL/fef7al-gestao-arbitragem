@@ -670,7 +670,7 @@ export default function App() {
     return (
       <main className="login">
         <section className="painel">
-          <h1>FEF7AL</h1>
+          <img   src="/fef7al-logo.png"   alt="Logo FEF7AL"   className="logo-fef7al" />
           <h2>Redefinir senha</h2>
           <p>Digite e confirme sua nova senha.</p>
 
@@ -706,7 +706,7 @@ export default function App() {
     return (
       <main className="login">
         <section className="painel">
-          <h1>FEF7AL</h1>
+          <img   src="/fef7al-logo.png"   alt="Logo FEF7AL"   className="logo-fef7al" />
           <h2>Gestão de Arbitragem</h2>
 
           {modo === 'recuperar' ? (
@@ -814,7 +814,7 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
     <main className="app">
       <aside className="menu-lateral">
         <div className="marca">
-          <h1>FEF7AL</h1>
+          <img   src="/fef7al-logo.png"   alt="Logo FEF7AL"   className="logo-fef7al" />
           <p>Gestão de Arbitragem</p>
         </div>
 
