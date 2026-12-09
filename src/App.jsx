@@ -53,6 +53,8 @@ export default function App() {
   const [valoresEscala, setValoresEscala] = useState({})
   const [observacoesEscala, setObservacoesEscala] = useState('')
   const [salvandoEscala, setSalvandoEscala] = useState(false)
+  const [escalaEditandoId, setEscalaEditandoId] = useState(null)
+  const [novoArbitroEscala, setNovoArbitroEscala] = useState('')
 
   const [arbitroHistorico, setArbitroHistorico] = useState('')
   const [dataInicio, setDataInicio] = useState('')
@@ -396,7 +398,7 @@ export default function App() {
       competicao,
       equipe_a: equipeA.trim(),
       equipe_b: equipeB.trim(),
-      local_jogo: localJogo.trim(),
+            local_jogo: localJogo.trim(),
       observacoes: observacoesJogo.trim()
     }
 
@@ -516,6 +518,57 @@ export default function App() {
 
     setSalvandoEscala(false)
     setMensagem('Escala salva com sucesso!')
+    await carregarArbitragem()
+    selecionarJogoParaEscala(jogoEscala)
+  }
+
+  function iniciarEdicaoEscala(item) {
+    setEscalaEditandoId(item.id)
+    setNovoArbitroEscala('')
+  }
+
+  function cancelarEdicaoEscala() {
+    setEscalaEditandoId(null)
+    setNovoArbitroEscala('')
+  }
+
+  async function salvarTrocaArbitro(item) {
+    if (!novoArbitroEscala) {
+      setMensagem('Selecione o novo árbitro.')
+      return
+    }
+
+    if (String(novoArbitroEscala) === String(item.arbitro_id)) {
+      setMensagem('Selecione um árbitro diferente do atual.')
+      return
+    }
+
+    const duplicado = arbitragem.some(
+      escala =>
+        String(escala.jogo_id) === String(item.jogo_id) &&
+        String(escala.arbitro_id) === String(novoArbitroEscala) &&
+        String(escala.id) !== String(item.id)
+    )
+
+    if (duplicado) {
+      setMensagem('Esse árbitro já está escalado neste jogo.')
+      return
+    }
+
+    setMensagem('')
+
+    const { error } = await supabase
+      .from('arbitragem_jogos')
+      .update({ arbitro_id: novoArbitroEscala })
+      .eq('id', item.id)
+
+    if (error) {
+      setMensagem('Erro ao trocar árbitro: ' + error.message)
+      return
+    }
+
+    setMensagem('Árbitro substituído na escala com sucesso.')
+    cancelarEdicaoEscala()
     await carregarArbitragem()
     selecionarJogoParaEscala(jogoEscala)
   }
@@ -743,7 +796,7 @@ export default function App() {
   const totalPagoFinanceiro = resumoFinanceiro.reduce(
     (total, item) => total + (item.fechamentoSalvo?.pago ? item.totalDevido : 0), 0
   )
-const linhasRelatorioColetivo = resumoFinanceiro.map(item => ({
+  const linhasRelatorioColetivo = resumoFinanceiro.map(item => ({
   ...item,
   pago: Boolean(item.fechamentoSalvo?.pago)
 }))
@@ -961,6 +1014,48 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
                           <strong>{arbitro?.nome || 'Árbitro não encontrado'}</strong>
                           <span>Recebido: {formatarDinheiro(item.valor_recebido)}</span>
 
+                          {escalaEditandoId === item.id ? (
+                            <>
+                              <label>Escolha o árbitro substituto</label>
+                              <select
+                                value={novoArbitroEscala}
+                                onChange={e => setNovoArbitroEscala(e.target.value)}
+                              >
+                                <option value="">Selecione o novo árbitro</option>
+                                {arbitros
+                                  .filter(a => a.ativo && String(a.id) !== String(item.arbitro_id))
+                                  .map(a => (
+                                    <option key={a.id} value={a.id}>
+                                      {a.nome}
+                                    </option>
+                                  ))}
+                              </select>
+
+                              <button
+                                type="button"
+                                onClick={() => salvarTrocaArbitro(item)}
+                              >
+                                Salvar substituição
+                              </button>
+
+                              <button
+                                type="button"
+                                className="atualizar"
+                                onClick={cancelarEdicaoEscala}
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="atualizar"
+                              onClick={() => iniciarEdicaoEscala(item)}
+                            >
+                              Editar escala / Trocar árbitro
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             className="atualizar"
@@ -1103,7 +1198,7 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
                     </article>
 
                     <article className="cartao-resumo">
-                      <span>Mensalidade</span>
+                                            <span>Mensalidade</span>
                       <strong>{formatarDinheiro(mensalidadeQuinzena)}</strong>
                     </article>
                   </div>
@@ -1146,7 +1241,7 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
                     ))
                   )}
 
-           
+
 <button
   type="button"
   onClick={() => gerarRelatorioQuinzenaPDF({
@@ -1168,7 +1263,7 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
 </button>
 
 
-               
+
                 </>
               )}
             </section>
@@ -1356,7 +1451,7 @@ const totalPendenteFinanceiro = totalGeralFinanceiro - totalPagoFinanceiro
             </section>
 
             <section className="painel">
-           
+
 <section className="painel">
   <h2>Relatório coletivo da quinzena</h2>
 
