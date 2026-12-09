@@ -1132,9 +1132,19 @@ export default function App() {
                     ))
                   )}
 
-                  <button type="button" onClick={() => window.print()}>
-                    Imprimir / Salvar relatório em PDF
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                  >
+                    Baixar / Salvar relatório em PDF
                   </button>
+
+                  <p className="ajuda-pdf">
+                    <strong>No iPhone:</strong> depois de tocar no botão,
+                    amplie a prévia da impressão com dois dedos.
+                    Toque em Compartilhar e escolha “Salvar em Arquivos”
+                    para guardar o PDF.
+                  </p>
                 </>
               )}
             </section>
