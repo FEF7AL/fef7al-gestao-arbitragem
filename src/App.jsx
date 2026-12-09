@@ -1,4 +1,5 @@
 import { gerarRelatorioQuinzenaPDF } from './relatorioPdf'
+import { gerarRelatorioColetivoPDF } from './relatorioColetivoPdf'
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
