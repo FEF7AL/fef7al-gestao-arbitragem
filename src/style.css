@@ -324,3 +324,18 @@ footer {
     padding: 18px;
   }
 }
+/* Logo oficial FEF7AL */
+.logo-fef7al {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  margin: 0 auto 12px;
+}
+
+.marca .logo-fef7al {
+  width: 170px;
+  max-height: 85px;
+  margin: 0 0 8px;
+}
