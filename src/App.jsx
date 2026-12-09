@@ -1132,19 +1132,29 @@ export default function App() {
                     ))
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                  >
-                    Baixar / Salvar relatório em PDF
-                  </button>
+           
+<button
+  type="button"
+  onClick={() => gerarRelatorioQuinzenaPDF({
+    arbitro: arbitros.find(
+      a => String(a.id) === String(arbitroHistorico)
+    )?.nome || 'Árbitro',
+    inicio: periodoHistorico.inicio,
+    fim: periodoHistorico.fim,
+    jogos: jogosDaQuinzena,
+    totalRecebido: totalRecebidoQuinzena,
+    percentual: percentualQuinzena,
+    mensalidade: mensalidadeQuinzena,
+    totalDevido: totalDevidoQuinzena,
+    pago: Boolean(fechamentoHistorico?.pago),
+    formatarData
+  })}
+>
+  Gerar relatório em PDF
+</button>
 
-                  <p className="ajuda-pdf">
-                    <strong>No iPhone:</strong> depois de tocar no botão,
-                    amplie a prévia da impressão com dois dedos.
-                    Toque em Compartilhar e escolha “Salvar em Arquivos”
-                    para guardar o PDF.
-                  </p>
+
+               
                 </>
               )}
             </section>
